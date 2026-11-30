@@ -2,6 +2,25 @@
 
 Wersja angielska: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.20.1 (2026-11-30)
+
+- Aktualizacje: program pyta teraz o nowe wersje nowy kanał wydań HEXART i przed instalacją
+  sprawdza podpis każdej paczki kluczem wbudowanym w program. Ta wersja działa jak dotąd, bez
+  konta i bez terminu.
+- Zmiana warunków: po aktualizacji program raz pokazuje informację, że kolejne wersje będą
+  wydawane na nowej umowie licencyjnej i przez konto HEXART Video Edit. Niczego w niej nie
+  akceptujesz i nic nie jest wysyłane. Ta sama informacja jest w menu Pomoc.
+- Instalacja od zera: tylko ze strony, poleceniem `irm https://hve.hexart.io/install.ps1 | iex`
+  w PowerShell. Instalator pobiera z hve.hexart.io pełną paczkę z FFmpeg i sprawdza jej sumę
+  SHA-256. Paczka tej wersji na GitHubie służy tylko do aktualizacji: nie ma FFmpeg ani
+  instalatora.
+- Warstwy web: przy odtwarzaniu warstwa w ruchu (np. kamera nad mapą) nie skacze już w przód i w
+  tył, gdy render nie nadąża. Klatka zastępcza jest zawsze z chwili na głowicy albo sprzed niej i
+  nigdy starsza niż pokazana ostatnio. Agent widzi liczbę takich klatek w `debug_web`.
+- Generacje: domyślny model obrazów to teraz GPT Image 2.6 Sunburst (`openai/gpt-image-2.6-sunburst`)
+  zamiast 2.5, w panelu Zasoby AI, w wycenach agenta i w instrukcji. Model wybrany wcześniej przez
+  użytkownika albo zapisany w projekcie zostaje bez zmian.
+
 ## 0.19.50 (2026-11-28)
 
 - Efekty, zniekształcenia: trzynaście nowych efektów w kategorii „Zniekształcenia i obiektyw” panelu

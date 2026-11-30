@@ -14,7 +14,11 @@
   .hve-install marker and no package files) is left alone. In a folder that holds other files
   only the program's files go, by name, and its subfolders stay.
 
-  irm https://github.com/lazniak/hexart-video-edit/releases/latest/download/uninstall.ps1 | iex
+  Uruchom go z menu Start (skrot Odinstaluj w folderze programu), z Ustawien > Aplikacje albo
+  z folderu instalacji. / Run it from the Start menu (the Uninstall shortcut in the program's
+  folder), from Settings > Apps or from the install folder:
+
+  powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\HEXART Video Edit\uninstall.ps1"
 
 .PARAMETER InstallDir
   Folder instalacji (domyslnie ten z wpisu w "Zainstalowanych aplikacjach", potem
@@ -88,7 +92,7 @@ $ProgramDirs = @('ffmpeg', 'licenses', 'library', 'blender', 'update')
 # * matches the start of a name). The program holds the same lists (DATA_ENTRIES and
 # CACHE_ENTRIES), and one of its tests keeps both equal: a new entry goes into both.
 # Recordings made without a project ("recordings") are the user's takes and stay.
-$DataEntries = @('prefs.json*', 'projects.json', 'copies.json*', 'workspaces.json', 'layout.json', 'layouts', 'export-presets.json', 'audio-fx-presets.json', 'plugins.json', 'plugin-installs.json', 'agent-server.json', 'agent-exports.json', 'agent-hold', 'agent-notes.md', 'agent-notes.lock', 'mcp-token', 'install-id', 'logs', 'docs', 'bug-reports', 'vfi', 'models', 'sidecars', 'venvs', 'cache')
+$DataEntries = @('prefs.json*', 'projects.json', 'copies.json*', 'workspaces.json', 'layout.json', 'layouts', 'export-presets.json', 'audio-fx-presets.json', 'plugins.json', 'plugin-installs.json', 'agent-server.json', 'agent-exports.json', 'agent-hold', 'agent-notes.md', 'agent-notes.lock', 'mcp-token', 'install-id', 'license-mark.json*', 'update-check.json', 'terms-notice.json', 'logs', 'docs', 'bug-reports', 'vfi', 'models', 'sidecars', 'venvs', 'cache')
 $CacheEntries = @('.hve-cache.lock', 'adr', 'documents', 'export', 'fonts', 'gallery', 'gop', 'openrouter-gallery', 'proxies', 'render', 'review', 'review-run', 'vfi', 'vst-catalog', 'waveforms', 'web-audio', 'web-profile', 'whatsapp')
 # A data or cache folder outside the default place is touched only when it holds one of these.
 $DataSigns = @('prefs.json', 'projects.json', 'mcp-token', 'install-id', 'agent-server.json')

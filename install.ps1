@@ -3,19 +3,21 @@
   Instaluje HEXART Video Edit / Installs HEXART Video Edit (Windows 10/11 x64).
 
 .DESCRIPTION
-  Pobiera najnowsze wydanie z GitHub Releases (albo wskazane przez -Version), sprawdza SHA-256,
-  instaluje do %LOCALAPPDATA%\Programs\HEXART Video Edit, zaklada skrot w menu Start.
-  Downloads the latest release (or -Version) from GitHub Releases, verifies SHA-256, installs to
-  %LOCALAPPDATA%\Programs\HEXART Video Edit and adds a Start menu shortcut.
+  Pobiera z https://hve.hexart.io/download pelna paczke (z FFmpeg) najnowszej wersji (albo wskazanej
+  przez -Version), sprawdza SHA-256, instaluje do %LOCALAPPDATA%\Programs\HEXART Video Edit, zaklada
+  skrot w menu Start. Nie pyta GitHuba.
+  Downloads the full package (with FFmpeg) of the newest version (or -Version) from
+  https://hve.hexart.io/download, verifies SHA-256, installs to
+  %LOCALAPPDATA%\Programs\HEXART Video Edit and adds a Start menu shortcut. It does not ask GitHub.
 
   Jedna linia / One line:
-    irm https://github.com/lazniak/hexart-video-edit/releases/latest/download/install.ps1 | iex
+    irm https://hve.hexart.io/install.ps1 | iex
 
   Z opcjami / With options:
-    & ([scriptblock]::Create((irm https://github.com/lazniak/hexart-video-edit/releases/latest/download/install.ps1))) -Desktop -Autostart
+    & ([scriptblock]::Create((irm https://hve.hexart.io/install.ps1))) -Desktop -Autostart
 
 .PARAMETER Version
-  Wersja x.y.z (domyslnie najnowsza). / Version x.y.z (default: latest).
+  Wersja x.y.z (domyslnie najnowsza na stronie). / Version x.y.z (default: the newest on the site).
 .PARAMETER InstallDir
   Folder instalacji. Bez niego pierwsza instalacja pyta o folder (Enter = domyslny
   %LOCALAPPDATA%\Programs\HEXART Video Edit), a istniejaca jest aktualizowana tam, gdzie jest.
@@ -58,9 +60,9 @@
   (HKCU\...\Uninstall): uninstall it from the Start menu (right-click, Uninstall) or with the
   "Uninstall HEXART Video Edit" shortcut in its Start menu folder.
 
-  Parametry -ApiBase, -ShortcutsDir, -RunKeyPath, -ClassesPath, -UninstallKeyPath, -ClaudeCli
+  Parametry -DownloadBase, -ShortcutsDir, -RunKeyPath, -ClassesPath, -UninstallKeyPath, -ClaudeCli
   sluza testom (HVE_INSTALL_FORCE_ASK=1 pyta takze bez konsoli).
-  -ApiBase, -ShortcutsDir, -RunKeyPath, -ClassesPath, -UninstallKeyPath, -ClaudeCli exist for
+  -DownloadBase, -ShortcutsDir, -RunKeyPath, -ClassesPath, -UninstallKeyPath, -ClaudeCli exist for
   tests (HVE_INSTALL_FORCE_ASK=1 asks even without a console).
 #>
 [CmdletBinding()]
@@ -76,7 +78,7 @@ param(
     [switch]$NoStartMenu,
     [switch]$Yes,
     [switch]$Force,
-    [string]$ApiBase = 'https://api.github.com/repos/lazniak/hexart-video-edit',
+    [string]$DownloadBase = 'https://hve.hexart.io/download',
     [string]$ShortcutsDir,
     [string]$RunKeyPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
     [string]$ClassesPath = 'HKCU:\Software\Classes',
@@ -585,6 +587,8 @@ function Main {
     if ($env:OS -ne 'Windows_NT') { Fail 'Ten instalator jest tylko dla Windows.' 'This installer is for Windows only.' }
     if (-not [Environment]::Is64BitOperatingSystem) { Fail 'Wymagany Windows 64-bit.' '64-bit Windows is required.' }
     if ($Version) { $Version = $Version.TrimStart('v') }
+    # The version goes into an address: three numbers and nothing else (\z: no trailing newline either).
+    if ($Version -and $Version -notmatch '^\d+\.\d+\.\d+\z') { Fail "-Version oczekuje numeru wersji, np. 0.20.1, a nie '$Version'." "-Version wants a version number such as 0.20.1, not '$Version'." }
 
     if (-not $InstallDir) {
         $default = Join-Path $env:LOCALAPPDATA "Programs\$AppName"
@@ -658,25 +662,37 @@ function Main {
                     Say 'Brak pliku .sha256 obok zipa, pomijam sprawdzanie sumy.' 'No .sha256 next to the zip, skipping the checksum check.' 'warn'
                 }
             } else {
-                $headers = @{ 'User-Agent' = 'hexart-video-edit-installer'; 'Accept' = 'application/vnd.github+json' }
-                $url = "$ApiBase/releases/latest"
-                if ($Version) { $url = "$ApiBase/releases/tags/v$Version" }
-                Say 'Sprawdzam wydanie na GitHub...' 'Checking the release on GitHub...'
-                try { $rel = Invoke-RestMethod -UseBasicParsing -Uri $url -Headers $headers }
-                catch { Fail "Nie uda\u0142o si\u0119 pobra\u0107 informacji o wydaniu ($url): $($_.Exception.Message)" "Could not read the release info." }
-                $ver = ([string]$rel.tag_name).TrimStart('v')
+                # The site of the program (TASKS PM.9a): latest.json names the newest version, <version>/release.json
+                # a named one, each with the zip and its SHA-256. Never GitHub: from 0.20.1 on its newest release is the
+                # bridge update package, which has no FFmpeg and no installer.
+                $headers = @{ 'User-Agent' = 'hexart-video-edit-installer' }
+                $base = $DownloadBase.TrimEnd('/')
+                $url = "$base/latest.json"
+                if ($Version) { $url = "$base/$Version/release.json" }
+                Say 'Sprawdzam wydanie na hve.hexart.io...' 'Checking the release on hve.hexart.io...'
+                try {
+                    $metaText = (Invoke-WebRequest -UseBasicParsing -Uri $url -Headers $headers).Content
+                    if ($metaText -is [byte[]]) { $metaText = [Text.Encoding]::UTF8.GetString($metaText) }
+                    $meta = ([string]$metaText) | ConvertFrom-Json
+                } catch { Fail "Nie uda\u0142o si\u0119 pobra\u0107 informacji o wydaniu ($url): $($_.Exception.Message)" "Could not read the release info ($url)." }
+                $ver = [string]$meta.version
+                if ($ver -notmatch '^\d+\.\d+\.\d+\z') { Fail "Informacja o wydaniu ($url) nie podaje wersji." "The release info ($url) names no version." }
+                if ($Version -and $ver -ne $Version) { Fail "Informacja o wydaniu ($url) podaje wersj\u0119 $ver zamiast $Version." "The release info ($url) names version $ver, not $Version." }
                 $zipName = "hexart-video-edit-$ver-windows-x64.zip"
-                $zipAsset = @($rel.assets | Where-Object { $_.name -eq $zipName }) | Select-Object -First 1
-                $shaAsset = @($rel.assets | Where-Object { $_.name -eq "$zipName.sha256" }) | Select-Object -First 1
-                if (-not $zipAsset) { Fail "Wydanie v$ver nie ma pliku $zipName." "Release v$ver has no $zipName." }
-                if (-not $shaAsset) { Fail "Wydanie v$ver nie ma pliku $zipName.sha256, nie instaluj\u0119 bez sumy kontrolnej." "No checksum asset, refusing to install." }
-                $sizeMb = [math]::Round($zipAsset.size / 1MB)
+                if ([string]$meta.zip -cne $zipName) { Fail "Wydanie $ver wskazuje plik $($meta.zip) zamiast $zipName. Nic nie zainstalowano." "Release $ver names $($meta.zip), not $zipName. Nothing was installed." }
+                $expected = ([string]$meta.sha256).ToLowerInvariant()
+                if ($expected -notmatch '^[0-9a-f]{64}$') { Fail "Wydanie $ver nie podaje sumy SHA-256, nie instaluj\u0119 bez sumy kontrolnej." "Release $ver has no SHA-256, refusing to install." }
+                $size = [int64]0
+                try { $size = [int64]$meta.size } catch { }
+                $sizeMb = [math]::Round($size / 1MB)
                 Say "Pobieram wersj\u0119 $ver (oko\u0142o $sizeMb MB)..." "Downloading version $ver (about $sizeMb MB)..."
                 $zip = Join-Path $work $zipName
-                Invoke-WebRequest -UseBasicParsing -Uri $zipAsset.browser_download_url -OutFile $zip -Headers @{ 'User-Agent' = 'hexart-video-edit-installer' }
-                $shaText = (Invoke-WebRequest -UseBasicParsing -Uri $shaAsset.browser_download_url -Headers @{ 'User-Agent' = 'hexart-video-edit-installer' }).Content
-                if ($shaText -is [byte[]]) { $shaText = [Text.Encoding]::UTF8.GetString($shaText) }
-                $expected = (([string]$shaText).Trim() -split '\s+')[0].ToLowerInvariant()
+                try { Invoke-WebRequest -UseBasicParsing -Uri "$base/$ver/$zipName" -OutFile $zip -Headers $headers }
+                catch { Fail "Nie uda\u0142o si\u0119 pobra\u0107 $base/$ver/${zipName}: $($_.Exception.Message)" "Could not download $base/$ver/$zipName." }
+                $got = (Get-Item -LiteralPath $zip).Length
+                if ($size -gt 0 -and $got -ne $size) {
+                    Fail "Pobrany plik ma $got bajt\u00f3w zamiast $size. Nic nie zainstalowano." "The download has $got bytes, not $size. Nothing was installed."
+                }
             }
             if ($expected) {
                 $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -695,6 +711,12 @@ function Main {
             if (-not $exeHit) { Fail 'W zipie nie ma hexart-video-edit.exe.' 'hexart-video-edit.exe is not in the zip.' }
             $src = $exeHit.DirectoryName
             Get-ChildItem -LiteralPath $src -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
+        }
+
+        # A package without ffmpeg\ (the bridge update package, PM.9, D170 point 12) only updates a copy that has
+        # its own FFmpeg: installed into a folder without one, the program could not decode or export anything.
+        if (-not (Test-Path -LiteralPath (Join-Path $src 'ffmpeg\ffmpeg.exe')) -and -not (Test-Path -LiteralPath (Join-Path $InstallDir 'ffmpeg\ffmpeg.exe'))) {
+            Fail 'Ta paczka nie zawiera FFmpeg i tylko aktualizuje zainstalowan\u0105 kopi\u0119, a w folderze instalacji nie ma FFmpeg. Zainstaluj pe\u0142n\u0105 paczk\u0119 programu.' 'This package carries no FFmpeg and only updates an installed copy, and the install folder has no FFmpeg. Install the full package of the program.'
         }
 
         # ---- 3. Stop what runs, replace files ------------------------------------------

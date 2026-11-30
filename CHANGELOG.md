@@ -2,6 +2,26 @@
 
 Polska wersja: [CHANGELOG.pl.md](CHANGELOG.pl.md).
 
+## 0.20.1 (2026-11-30)
+
+- Updates: the program now asks the new HEXART release channel for new versions and, before it
+  installs anything, checks the signature of every package with a key built into the program.
+  This version works as before, without an account and without a time limit.
+- Change of terms: after the update the program shows once that later versions will be released
+  under a new licence agreement and through a HEXART Video Edit account. You accept nothing there
+  and nothing is sent. The same notice is in the Help menu.
+- Installing from scratch: from the website only, with `irm https://hve.hexart.io/install.ps1 | iex`
+  in PowerShell. The installer downloads the full package with FFmpeg from hve.hexart.io and checks
+  its SHA-256. The package of this version on GitHub is an update package only: it has no FFmpeg
+  and no installer.
+- Web layers: during playback a moving layer (for example a camera over a map) no longer jumps
+  forward and back when rendering falls behind. A stand-in frame always comes from the moment at
+  or before the playhead, never older than the frame shown last. The agent sees how many such
+  frames were shown in `debug_web`.
+- Generations: the default image model is now GPT Image 2.6 Sunburst
+  (`openai/gpt-image-2.6-sunburst`) instead of 2.5, in the AI Assets panel, in the agent's quotes
+  and in the manual. A model the user picked before, or one saved in a project, stays as it is.
+
 ## 0.19.50 (2026-11-28)
 
 - Effects, distort: thirteen new effects in the "Distort and lens" category of the Effects panel:
